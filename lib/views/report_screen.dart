@@ -82,11 +82,11 @@ class _ReportScreenState extends State<ReportScreen> {
     final vm = widget.vm;
     if (result != null) return _success(context, result!);
     return Scaffold(
-      appBar: AppBar(title: const Text('Report a missing person')),
+      appBar: brandBar(),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 28), children: [
+        PageTitle('Report a missing person', sub: 'Fields marked * are required. About 3 minutes.'),
         const EmergencyNote(),
         const SizedBox(height: 10),
-        const Text('Fields marked * are required. This takes about 3 minutes.', style: TextStyle(fontSize: 13.5, color: C.muted)),
         if (failed)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -147,9 +147,9 @@ class _ReportScreenState extends State<ReportScreen> {
           onTap: () async {
             final now = vm.clock();
             final d = await showDatePicker(
-                context: context, firstDate: DateTime(2020), lastDate: DateTime(now.year + 1), initialDate: lastSeen ?? now);
+                context: context, initialEntryMode: DatePickerEntryMode.input, firstDate: DateTime(2020), lastDate: DateTime(now.year + 1), initialDate: lastSeen ?? now);
             if (d == null || !context.mounted) return;
-            final tm = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(lastSeen ?? now));
+            final tm = await showTimePicker(context: context, initialEntryMode: TimePickerEntryMode.input, initialTime: TimeOfDay.fromDateTime(lastSeen ?? now));
             setState(() => lastSeen = DateTime(d.year, d.month, d.day, tm?.hour ?? 0, tm?.minute ?? 0));
           },
           child: InputDecorator(
@@ -187,8 +187,9 @@ class _ReportScreenState extends State<ReportScreen> {
     final c = vm.cases[r.id]!;
     String label(String id) => vm.nodes[id]!.label;
     return Scaffold(
-      appBar: AppBar(title: const Text('Report saved')),
+      appBar: brandBar(),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 28), children: [
+        PageTitle('Report saved'),
         CardBox(
           color: const Color(0xFFE9F6EF),
           borderColor: const Color(0xFFBFE3CE),

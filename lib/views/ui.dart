@@ -4,15 +4,84 @@ import 'package:flutter/material.dart';
 import '../models/graph.dart';
 
 class C {
-  static const ink = Color(0xFF1A1D23);
-  static const primary = Color(0xFF0B3D91); // civic blue
-  static const bg = Color(0xFFF3F4F6); // neutral gray
-  static const border = Color(0xFFD7DBE0);
-  static const muted = Color(0xFF5F6673);
+  static const ink = Color(0xFF17202E);
+  static const primary = Color(0xFF1E4DB7); // brand blue
+  static const blue2 = Color(0xFF5B7FD0); // second shade
+  static const blue3 = Color(0xFFDCE5F7); // light shade
+  static const navy = Color(0xFF10275A); // header band
+  static const bg = Colors.white;
+  static const field = Color(0xFFF2F5FA);
+  static const border = Color(0xFFE4E8F0);
+  static const muted = Color(0xFF667085);
   static const ok = Color(0xFF1E7B4F);
   static const warn = Color(0xFF9A6100);
   static const danger = Color(0xFFB3261E);
   static const private = Color(0xFF6B3FA0);
+}
+
+/// The FINDTHEM.PH wordmark.
+class Wordmark extends StatelessWidget {
+  final double size;
+  final Color color;
+  const Wordmark({super.key, this.size = 26, this.color = C.primary});
+  @override
+  Widget build(BuildContext context) => Text('FINDTHEM.PH',
+      style: TextStyle(fontFamily: 'Anton', fontSize: size, color: color, letterSpacing: 0.6, height: 1.1));
+}
+
+/// Navy top band with the white wordmark, used on every screen.
+PreferredSizeWidget brandBar({List<Widget> actions = const []}) => AppBar(
+      toolbarHeight: 62,
+      titleSpacing: 16,
+      backgroundColor: C.navy,
+      foregroundColor: Colors.white,
+      iconTheme: const IconThemeData(color: Colors.white),
+      title: const Wordmark(color: Colors.white),
+      actions: [
+        Theme(
+          data: ThemeData(
+            fontFamily: 'Inter',
+            textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: Colors.white)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+        ),
+        const SizedBox(width: 8),
+      ],
+    );
+
+/// A small label for the navy band.
+class BandPill extends StatelessWidget {
+  final String text;
+  final IconData icon;
+  const BandPill(this.text, this.icon, {super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 14, color: Colors.white),
+          const SizedBox(width: 5),
+          Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+        ]),
+      );
+}
+
+/// Big page title under the bar, like "Report a missing person".
+class PageTitle extends StatelessWidget {
+  final String title;
+  final String? sub;
+  const PageTitle(this.title, {super.key, this.sub});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(2, 6, 2, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(fontSize: 28, height: 1.15, fontWeight: FontWeight.w700, color: C.ink, letterSpacing: -0.4)),
+          if (sub != null) ...[
+            const SizedBox(height: 4),
+            Text(sub!, style: const TextStyle(fontSize: 15, color: C.muted)),
+          ],
+        ]),
+      );
 }
 
 Color nodeColor(NodeType t) => switch (t) {
@@ -34,7 +103,7 @@ ThemeData appTheme() {
     scaffoldBackgroundColor: C.bg,
   );
   OutlineInputBorder box(Color c, [double w = 1]) =>
-      OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c, width: w));
+      OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c, width: w));
   return base.copyWith(
     textTheme: base.textTheme.apply(bodyColor: C.ink, displayColor: C.ink),
     appBarTheme: const AppBarTheme(
@@ -42,27 +111,26 @@ ThemeData appTheme() {
       foregroundColor: C.ink,
       elevation: 0,
       scrolledUnderElevation: 0,
-      shape: Border(bottom: BorderSide(color: C.border)),
       titleTextStyle: TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.w700, color: C.ink),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: C.field,
       floatingLabelBehavior: FloatingLabelBehavior.always,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       labelStyle: const TextStyle(fontSize: 14, color: C.ink, fontWeight: FontWeight.w600),
       hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF9097A3)),
       errorStyle: const TextStyle(fontSize: 12.5, color: C.danger, fontWeight: FontWeight.w600),
-      border: box(C.border),
-      enabledBorder: box(C.border),
+      border: box(Colors.transparent),
+      enabledBorder: box(Colors.transparent),
       focusedBorder: box(C.primary, 2),
       errorBorder: box(C.danger, 1.6),
       focusedErrorBorder: box(C.danger, 2),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        minimumSize: const Size.fromHeight(54),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700),
       ),
     ),
@@ -71,7 +139,7 @@ ThemeData appTheme() {
         minimumSize: const Size.fromHeight(48),
         foregroundColor: C.primary,
         side: const BorderSide(color: C.primary, width: 1.4),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w700),
       ),
     ),
@@ -93,7 +161,7 @@ class EmergencyNote extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: const Color(0xFFFCEEEE),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: const Color(0xFFF0C9C6)),
         ),
         child: const Row(children: [
@@ -166,7 +234,7 @@ class CardBox extends StatelessWidget {
         padding: padding,
         decoration: BoxDecoration(
           color: color ?? Colors.white,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: borderColor ?? C.border),
         ),
         child: child,
@@ -181,7 +249,7 @@ class Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(6)),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(20)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icon != null) ...[Icon(icon, size: 12, color: color), const SizedBox(width: 4)],
           Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color)),

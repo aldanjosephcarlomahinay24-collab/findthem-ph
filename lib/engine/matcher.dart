@@ -13,6 +13,18 @@ const nicknames = <String, List<String>>{
   'roberto': ['obet', 'bert', 'berto'],
   'francisco': ['kiko', 'paco'],
   'antonio': ['tony', 'anton'],
+  'angela': ['angge', 'angie'],
+  'ricardo': ['carding', 'ricky'],
+  'eduardo': ['edong', 'eddie'],
+  'manuel': ['maning', 'manny'],
+  'fernando': ['nando', 'fernan'],
+  'rosario': ['charing', 'rose'],
+  'teresita': ['tess', 'tessie'],
+  'elizabeth': ['beth', 'liza'],
+  'cristina': ['tina', 'tintin'],
+  'patricia': ['patty', 'pat'],
+  'ernesto': ['esting', 'erning'],
+  'dolores': ['lolit', 'loleng'],
 };
 
 class MatchResult {
@@ -211,4 +223,46 @@ List<MatchResult> rankCases(Sighting s, Iterable<CaseReport> openCases) {
   final all = list.map((c) => score(s, c, idf)).where((r) => r.total >= matchThreshold).toList()
     ..sort((a, b) => b.total.compareTo(a.total));
   return all.take(3).toList();
+}
+
+// ---------------------------------------------------------------- baselines
+// The two simpler approaches the full engine is compared against (Objective 5).
+
+/// Keyword search: share of the sighting's words that also appear in the case.
+double keywordScore(Sighting s, CaseReport c) {
+  final sw = words('${s.nameHeard} ${s.ageGuess} ${s.hair} ${s.marks} ${s.clothing}');
+  if (sw.isEmpty) return 0;
+  final cw = words('${c.givenName} ${c.surname} ${c.nickname} ${c.hair} ${c.marks} ${c.clothing}');
+  return sw.intersection(cw).length / sw.length;
+}
+
+/// Attribute scoring: sex check plus age, height, hair, clothing and marks.
+/// No nickname resolution, no distance, no time and no travel check.
+double attributeScore(Sighting s, CaseReport c, Map<String, double> idf) {
+  if (s.sex.isNotEmpty && s.sex != c.sex) return 0;
+  return descriptionScore(s, c, idf).score;
+}
+
+enum Approach { keyword, attribute, full }
+
+extension ApproachName on Approach {
+  String get label => switch (this) {
+        Approach.keyword => 'Keyword search',
+        Approach.attribute => 'Attribute scoring',
+        Approach.full => 'Full matching engine',
+      };
+}
+
+/// Ranks open cases with one approach; returns the top three at or above the threshold.
+List<(String, double)> suggest(Approach a, Sighting s, List<CaseReport> open, Map<String, double> idf) {
+  final scored = <(String, double)>[
+    for (final c in open)
+      (c.id, switch (a) {
+        Approach.keyword => keywordScore(s, c),
+        Approach.attribute => attributeScore(s, c, idf),
+        Approach.full => score(s, c, idf).total,
+      })
+  ].where((x) => x.$2 >= matchThreshold).toList()
+    ..sort((x, y) => y.$2.compareTo(x.$2));
+  return scored.take(3).toList();
 }

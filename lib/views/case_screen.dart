@@ -5,6 +5,7 @@ import '../data/barangays.dart';
 import '../models/graph.dart';
 import '../models/records.dart';
 import '../viewmodels/graph_view_model.dart';
+import 'share_screen.dart';
 import 'sighting_screen.dart';
 import 'ui.dart';
 
@@ -24,17 +25,9 @@ class CaseScreen extends StatelessWidget {
         final sightings = vm.sightingsOf(caseId);
         String label(String id) => vm.nodes[id]!.label;
         return Scaffold(
-          appBar: AppBar(
-            title: const Text('Case'),
-            actions: [
-              Padding(
-                padding: const EdgeInsets.only(right: 14),
-                child: vm.isModerator
-                    ? const Pill('Moderator view', color: C.private, icon: Icons.shield_outlined)
-                    : const Pill('Public view', color: C.muted, icon: Icons.public),
-              ),
-            ],
-          ),
+          appBar: brandBar(actions: [
+              vm.isModerator ? const BandPill('Moderator view', Icons.shield_outlined) : const BandPill('Public view', Icons.public),
+            ]),
           body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 28), children: [
             CardBox(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -49,7 +42,8 @@ class CaseScreen extends StatelessWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(c.displayName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.ink)),
                       const SizedBox(height: 4),
-                      Pill(c.status == CaseStatus.open ? 'Open' : 'Found', color: c.status == CaseStatus.open ? C.warn : C.ok),
+                      Pill(switch (c.status) { CaseStatus.open => 'Open', CaseStatus.found => 'Found', CaseStatus.closed => 'Closed' },
+                          color: switch (c.status) { CaseStatus.open => C.warn, CaseStatus.found => C.ok, CaseStatus.closed => C.muted }),
                     ]),
                   ),
                 ]),
@@ -62,7 +56,48 @@ class CaseScreen extends StatelessWidget {
                 _kv('Last seen', '${c.barangay} · ${ago(c.lastSeen, now)}'),
               ]),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ShareScreen(vm: vm, caseId: caseId))),
+                  icon: const Icon(Icons.ios_share, size: 18),
+                  label: const Text('Share'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SightingScreen(vm: vm))),
+                  icon: const Icon(Icons.visibility_outlined, size: 18),
+                  label: const Text('I saw them'),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                ),
+              ),
+            ]),
+            const Section('Case tracker'),
+            CardBox(child: CaseTracker(events: vm.history[caseId] ?? const [], status: c.status, now: now)),
+            if (vm.isModerator) ...[
+              const Section('Update status (moderators only)'),
+              Row(children: [
+                if (c.status != CaseStatus.found)
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => vm.setCaseStatus(caseId, CaseStatus.found),
+                      style: FilledButton.styleFrom(backgroundColor: C.ok, minimumSize: const Size.fromHeight(46)),
+                      child: const Text('Mark as found'),
+                    ),
+                  ),
+                if (c.status != CaseStatus.found) const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => vm.setCaseStatus(caseId, c.status == CaseStatus.open ? CaseStatus.closed : CaseStatus.open),
+                    child: Text(c.status == CaseStatus.open ? 'Close case' : 'Reopen case'),
+                  ),
+                ),
+              ]),
+            ],
+            const SizedBox(height: 12),
             SizedBox(height: 150, child: BarangayMap(highlight: c.barangay, sightingBarangays: sightings.map((s) => s.barangay).toList())),
             if (vm.isModerator) ...[
               const Section('Reporter (moderators only)'),
@@ -111,12 +146,6 @@ class CaseScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
             ],
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SightingScreen(vm: vm))),
-              icon: const Icon(Icons.visibility_outlined, size: 18),
-              label: const Text('I saw this person'),
-                          ),
           ]),
         );
       },
@@ -199,3 +228,49 @@ class _MapPainter extends CustomPainter {
 
 String nodeLabel(GraphViewModel vm, String id) => vm.nodes[id]?.label ?? id;
 NodeType nodeTypeOf(GraphViewModel vm, String id) => vm.nodes[id]!.type;
+
+/// Vertical timeline of a case, like a parcel tracker.
+class CaseTracker extends StatelessWidget {
+  final List<CaseEvent> events;
+  final CaseStatus status;
+  final DateTime now;
+  const CaseTracker({super.key, required this.events, required this.status, required this.now});
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <(String, String, String?, bool)>[
+      for (final e in events) (e.title, e.detail, fmtDate(e.at), true),
+      if (status == CaseStatus.open) ('Waiting for the next update', 'Sightings and police updates appear here.', null, false),
+    ];
+    return Column(children: [
+      for (var i = 0; i < rows.length; i++)
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(
+              width: 28,
+              child: Column(children: [
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(color: rows[i].$4 ? C.primary : C.blue3, shape: BoxShape.circle),
+                  child: Icon(rows[i].$4 ? Icons.check : Icons.more_horiz, size: 14, color: rows[i].$4 ? Colors.white : C.primary),
+                ),
+                if (i < rows.length - 1) Expanded(child: Container(width: 2, color: C.blue3)),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: i < rows.length - 1 ? 14 : 0),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(rows[i].$1, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: rows[i].$4 ? C.ink : C.muted)),
+                  if (rows[i].$3 != null) Text(rows[i].$3!, style: const TextStyle(fontSize: 12, color: C.muted)),
+                  Text(rows[i].$2, style: const TextStyle(fontSize: 13, color: C.ink, height: 1.35)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+    ]);
+  }
+}

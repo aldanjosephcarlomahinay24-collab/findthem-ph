@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../models/graph.dart';
 import '../viewmodels/graph_view_model.dart';
+import 'engine_test_screen.dart';
 import 'ui.dart';
 
 class GraphScreen extends StatefulWidget {
@@ -32,13 +33,14 @@ class _GraphScreenState extends State<GraphScreen> {
         final vm = widget.vm;
         final caseIds = vm.searchCases('').map((c) => c.id).toList();
         if (caseIds.isEmpty) {
-          return Scaffold(appBar: AppBar(title: const Text('Knowledge graph')), body: const Center(child: Text('No cases yet')));
+          return Scaffold(appBar: brandBar(), body: const Center(child: Text('No cases yet')));
         }
         final f = (focus != null && vm.cases.containsKey(focus)) ? focus! : caseIds.first;
         final sub = _subgraph(vm, f);
         return Scaffold(
-          appBar: AppBar(title: const Text('Knowledge graph')),
+          appBar: brandBar(),
           body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+            PageTitle('Knowledge graph', sub: 'How a case connects to people, places and sightings'),
             SizedBox(
               height: 34,
               child: ListView(scrollDirection: Axis.horizontal, children: [
@@ -81,6 +83,29 @@ class _GraphScreenState extends State<GraphScreen> {
                     toLabel: _short(vm, e.to, f),
                   ),
               ]),
+            ),
+            const SizedBox(height: 16),
+            Material(
+              color: C.blue3,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EngineTestScreen())),
+                child: const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Row(children: [
+                    Icon(Icons.science_outlined, color: C.primary),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Engine test', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.ink)),
+                        Text('Compare the 3 matching approaches on 90 test sightings', style: TextStyle(fontSize: 12.5, color: C.muted)),
+                      ]),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: C.primary),
+                  ]),
+                ),
+              ),
             ),
           ]),
         );

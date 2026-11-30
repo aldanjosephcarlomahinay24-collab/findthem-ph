@@ -6,6 +6,8 @@ import 'models/graph.dart';
 import 'models/records.dart';
 import 'viewmodels/graph_view_model.dart';
 import 'views/case_screen.dart';
+import 'views/engine_test_screen.dart';
+import 'views/share_screen.dart';
 import 'views/sighting_screen.dart';
 
 /// Fixed "now" so every screenshot shows the same times.
@@ -105,6 +107,24 @@ ShotSetup buildShot(String shot) {
         ..age = 'abc'
         ..barangay = 'Brgy. Narnia';
       s.reportAutoSubmit = true;
+    case 'tracker':
+      final c = juan();
+      final x = jun();
+      vm.login('moderator', 'findthem2026');
+      vm.confirmMatch(x, c, seconds: 38);
+      s.push = [(vm) => CaseScreen(vm: vm, caseId: c)];
+    case 'found':
+      final c = juan();
+      final x = jun();
+      vm.login('moderator', 'findthem2026');
+      vm.confirmMatch(x, c, seconds: 38);
+      vm.setCaseStatus(c, CaseStatus.found);
+      s.push = [(vm) => CaseScreen(vm: vm, caseId: c)];
+    case 'share':
+      final c = juan();
+      s.push = [(vm) => ShareScreen(vm: vm, caseId: c)];
+    case 'engine':
+      s.push = [(vm) => const EngineTestScreen()];
     case 'tc05_after':
       for (final bad in [
         tc01Input()..barangay = ''..marks = ''..clothing = '',

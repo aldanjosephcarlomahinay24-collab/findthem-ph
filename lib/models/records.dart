@@ -130,3 +130,35 @@ class SightingInput {
     this.seenAt,
   });
 }
+
+/// One step in a case's history, shown in the case tracker.
+class CaseEvent {
+  final DateTime at;
+  final String title;
+  final String detail;
+  const CaseEvent(this.at, this.title, this.detail);
+  Map<String, Object?> toJson() => {'at': at.toIso8601String(), 't': title, 'd': detail};
+  static CaseEvent fromJson(Map<String, dynamic> j) => CaseEvent(DateTime.parse(j['at'] as String), j['t'] as String, j['d'] as String);
+}
+
+Map<String, Object?> caseToJson(CaseReport c) => {
+      'id': c.id, 'g': c.givenName, 'sn': c.surname, 'n': c.nickname, 'sx': c.sex, 'a': c.age, 'h': c.heightCm,
+      'hr': c.hair, 'm': c.marks, 'cl': c.clothing, 'b': c.barangay, 'ls': c.lastSeen.toIso8601String(),
+      'rn': c.reporterName, 'rp': c.reporterPhone, 'st': c.status.name,
+    };
+CaseReport caseFromJson(Map<String, dynamic> j) => CaseReport(
+      id: j['id'] as String, givenName: j['g'] as String, surname: j['sn'] as String, nickname: j['n'] as String,
+      sex: j['sx'] as String, age: j['a'] as int, heightCm: j['h'] as int?, hair: j['hr'] as String, marks: j['m'] as String,
+      clothing: j['cl'] as String, barangay: j['b'] as String, lastSeen: DateTime.parse(j['ls'] as String),
+      reporterName: j['rn'] as String, reporterPhone: j['rp'] as String, status: CaseStatus.values.byName(j['st'] as String),
+    );
+
+Map<String, Object?> sightingToJson(Sighting s) => {
+      'id': s.id, 'b': s.barangay, 'at': s.seenAt.toIso8601String(), 'sx': s.sex, 'ag': s.ageGuess, 'hr': s.hair,
+      'n': s.nameHeard, 'm': s.marks, 'cl': s.clothing, 'src': s.source, 'st': s.status.name,
+    };
+Sighting sightingFromJson(Map<String, dynamic> j) => Sighting(
+      id: j['id'] as String, barangay: j['b'] as String, seenAt: DateTime.parse(j['at'] as String), sex: j['sx'] as String,
+      ageGuess: j['ag'] as String, hair: j['hr'] as String, nameHeard: j['n'] as String, marks: j['m'] as String,
+      clothing: j['cl'] as String, source: j['src'] as String, status: SightingStatus.values.byName(j['st'] as String),
+    );

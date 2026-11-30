@@ -52,25 +52,20 @@ class _SightingScreenState extends State<SightingScreen> {
   Widget build(BuildContext context) {
     if (result != null) return _result(result!);
     return Scaffold(
-      appBar: AppBar(title: const Text('Report a sighting')),
+      appBar: brandBar(),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 28), children: [
+        PageTitle('I saw someone', sub: 'You don\'t need to know their name.'),
         const EmergencyNote(),
         const SizedBox(height: 10),
-        const CardBox(
-          color: Color(0xFFEEF3FD),
-          borderColor: Color(0xFFD3DEF8),
-          child: Text('You do not need to know their name. Tell us where and when, and anything you noticed.',
-              style: TextStyle(fontSize: 13, color: C.ink)),
-        ),
         const StepHeader(1, 'Where and when you saw them'),
         TextField(controller: brgy, decoration: InputDecoration(labelText: 'Barangay *', errorText: errors['barangay'])),
         const SizedBox(height: 10),
         InkWell(
           onTap: () async {
             final now = widget.vm.clock();
-            final d = await showDatePicker(context: context, firstDate: DateTime(2020), lastDate: DateTime(now.year + 1), initialDate: seenAt ?? now);
+            final d = await showDatePicker(context: context, initialEntryMode: DatePickerEntryMode.input, firstDate: DateTime(2020), lastDate: DateTime(now.year + 1), initialDate: seenAt ?? now);
             if (d == null || !mounted) return;
-            final tm = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(seenAt ?? now));
+            final tm = await showTimePicker(context: context, initialEntryMode: TimePickerEntryMode.input, initialTime: TimeOfDay.fromDateTime(seenAt ?? now));
             setState(() => seenAt = DateTime(d.year, d.month, d.day, tm?.hour ?? 0, tm?.minute ?? 0));
           },
           child: InputDecorator(
@@ -117,8 +112,9 @@ class _SightingScreenState extends State<SightingScreen> {
     final vm = widget.vm;
     final matches = r.newEdges.where((e) => e.type == EdgeType.possibleMatch).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Sighting saved')),
+      appBar: brandBar(),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 28), children: [
+        PageTitle('Sighting sent'),
         CardBox(
           color: const Color(0xFFE9F6EF),
           borderColor: const Color(0xFFBFE3CE),

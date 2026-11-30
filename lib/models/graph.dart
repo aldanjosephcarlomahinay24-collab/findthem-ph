@@ -70,3 +70,19 @@ class GraphEdge {
       {this.score, this.reasons = const [], this.against = const [], this.by, DateTime? createdAt})
       : createdAt = createdAt ?? DateTime.now();
 }
+
+// ---------------------------------------------------------------- saving
+Map<String, Object?> nodeToJson(GraphNode n) => {'id': n.id, 't': n.type.name, 'l': n.label};
+GraphNode nodeFromJson(Map<String, dynamic> j) =>
+    GraphNode(j['id'] as String, NodeType.values.byName(j['t'] as String), j['l'] as String);
+
+Map<String, Object?> edgeToJson(GraphEdge e) => {
+      'f': e.from, 'to': e.to, 't': e.type.name, 's': e.score, 'r': e.reasons, 'a': e.against, 'b': e.by,
+      'c': e.createdAt.toIso8601String(),
+    };
+GraphEdge edgeFromJson(Map<String, dynamic> j) => GraphEdge(j['f'] as String, j['to'] as String, EdgeType.values.byName(j['t'] as String),
+    score: (j['s'] as num?)?.toDouble(),
+    reasons: List<String>.from(j['r'] as List),
+    against: List<String>.from(j['a'] as List),
+    by: j['b'] as String?,
+    createdAt: DateTime.parse(j['c'] as String));

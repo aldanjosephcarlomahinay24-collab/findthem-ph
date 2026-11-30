@@ -1,4 +1,6 @@
 // The ViewModel: owns the knowledge graph and every rule that changes it.
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/barangays.dart';
@@ -19,6 +21,9 @@ class ReviewLog {
   final String sightingId, caseId, decision, moderator;
   final int seconds;
   ReviewLog(this.sightingId, this.caseId, this.decision, this.moderator, this.seconds);
+  Map<String, Object?> toJson() => {'s': sightingId, 'c': caseId, 'd': decision, 'm': moderator, 'sec': seconds};
+  static ReviewLog fromJson(Map<String, dynamic> j) =>
+      ReviewLog(j['s'] as String, j['c'] as String, j['d'] as String, j['m'] as String, j['sec'] as int);
 }
 
 class GraphViewModel extends ChangeNotifier {
@@ -27,6 +32,10 @@ class GraphViewModel extends ChangeNotifier {
   final Map<String, CaseReport> cases = {};
   final Map<String, Sighting> sightings = {};
   final List<ReviewLog> reviewLogs = [];
+  final Map<String, List<CaseEvent>> history = {}; // case id -> tracker steps
+
+  /// Called with the whole graph as JSON after every change, so it can be saved.
+  void Function(String json)? onSave;
   DateTime Function() clock;
   int _caseSeq = 0, _sightSeq = 0;
 
@@ -44,13 +53,15 @@ class GraphViewModel extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------- reads
+  int get openCount => cases.values.where((c) => c.status == CaseStatus.open).length;
+
   List<CaseReport> searchCases(String query) {
     final q = query.trim().toLowerCase();
     final list = cases.values.where((c) {
       if (q.isEmpty) return true;
       return '${c.givenName} ${c.surname} ${c.nickname} ${c.barangay}'.toLowerCase().contains(q);
     }).toList()
-      ..sort((a, b) => b.lastSeen.compareTo(a.lastSeen));
+      ..sort((a, b) => a.status == b.status ? b.lastSeen.compareTo(a.lastSeen) : a.status.index.compareTo(b.status.index));
     return list;
   }
 
@@ -177,6 +188,7 @@ class GraphViewModel extends ChangeNotifier {
       newEdges.add(GraphEdge(id, t, EdgeType.hasTrait));
     }
     cases[id] = c;
+    _event(id, 'Report submitted', 'Last seen in ${b.name}. Status: Open.', at: clock());
     for (final n in newNodes) {
       nodes[n.id] = n;
     }
@@ -211,10 +223,102 @@ class GraphViewModel extends ChangeNotifier {
     final open = cases.values.where((c) => c.status == CaseStatus.open);
     for (final m in rankCases(s, open)) {
       newEdges.add(GraphEdge(id, m.caseId, EdgeType.possibleMatch, score: m.total, reasons: m.reasons, against: m.against));
+      _event(m.caseId, 'Sighting received', 'Seen in ${b.name}. Waiting for a police moderator.', at: clock());
     }
     edges.addAll(newEdges);
     notifyListeners();
     return SaveResult(const {}, id, [node], newEdges);
+  }
+
+  void _event(String caseId, String title, String detail, {required DateTime at}) =>
+      (history[caseId] ??= []).add(CaseEvent(at, title, detail));
+
+  /// Moderator updates a case: Found or Closed (Objective 3b).
+  void setCaseStatus(String caseId, CaseStatus status) {
+    if (!isModerator) throw StateError('Only moderators can change a case status');
+    final c = cases[caseId]!;
+    if (c.status == status) return;
+    c.status = status;
+    _event(caseId, switch (status) {
+      CaseStatus.found => 'Marked as found',
+      CaseStatus.closed => 'Case closed',
+      CaseStatus.open => 'Case reopened',
+    }, 'Updated by $moderator.', at: clock());
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- saving
+  bool _loading = false;
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    if (!_loading) onSave?.call(toJson());
+  }
+
+  String toJson() => jsonEncode({
+        'v': 1,
+        'cs': _caseSeq,
+        'ss': _sightSeq,
+        'nodes': nodes.values.map(nodeToJson).toList(),
+        'edges': edges.map(edgeToJson).toList(),
+        'cases': cases.values.map(caseToJson).toList(),
+        'sightings': sightings.values.map(sightingToJson).toList(),
+        'logs': reviewLogs.map((l) => l.toJson()).toList(),
+        'history': history.map((k, v) => MapEntry(k, v.map((e) => e.toJson()).toList())),
+      });
+
+  /// Loads a saved graph. Returns false if the data is missing or unreadable.
+  bool loadJson(String? raw) {
+    if (raw == null) return false;
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      _loading = true;
+      nodes
+        ..clear()
+        ..addEntries((j['nodes'] as List).map((x) => nodeFromJson(x as Map<String, dynamic>)).map((n) => MapEntry(n.id, n)));
+      edges
+        ..clear()
+        ..addAll((j['edges'] as List).map((x) => edgeFromJson(x as Map<String, dynamic>)));
+      cases
+        ..clear()
+        ..addEntries((j['cases'] as List).map((x) => caseFromJson(x as Map<String, dynamic>)).map((c) => MapEntry(c.id, c)));
+      sightings
+        ..clear()
+        ..addEntries((j['sightings'] as List).map((x) => sightingFromJson(x as Map<String, dynamic>)).map((x) => MapEntry(x.id, x)));
+      reviewLogs
+        ..clear()
+        ..addAll((j['logs'] as List).map((x) => ReviewLog.fromJson(x as Map<String, dynamic>)));
+      history
+        ..clear()
+        ..addAll((j['history'] as Map<String, dynamic>).map((k, v) =>
+            MapEntry(k, (v as List).map((e) => CaseEvent.fromJson(e as Map<String, dynamic>)).toList())));
+      _caseSeq = j['cs'] as int;
+      _sightSeq = j['ss'] as int;
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _loading = false;
+    }
+  }
+
+  /// Starts over with only the sample cases.
+  void resetDemo() {
+    _loading = true;
+    for (final k in nodes.keys.toList()) {
+      if (!k.startsWith('brgy:') && !k.startsWith('station:')) nodes.remove(k);
+    }
+    edges.clear();
+    cases.clear();
+    sightings.clear();
+    reviewLogs.clear();
+    history.clear();
+    _caseSeq = 0;
+    _sightSeq = 0;
+    seedSampleCases();
+    _loading = false;
+    notifyListeners();
   }
 
   bool login(String user, String pass) {
@@ -241,6 +345,8 @@ class GraphViewModel extends ChangeNotifier {
     if (!routed) added.add(GraphEdge(caseId, 'station:$station', EdgeType.routedTo, by: moderator));
     sightings[sightingId]!.status = SightingStatus.verified;
     edges.addAll(added);
+    _event(caseId, 'Match confirmed', 'A moderator confirmed the sighting in ${sightings[sightingId]!.barangay}.', at: clock());
+    if (!routed) _event(caseId, 'Routed to police', 'Sent to ${station.replaceAll(' (sample)', '')}, which covers ${c.barangay}.', at: clock());
     reviewLogs.add(ReviewLog(sightingId, caseId, 'confirmed', moderator!, seconds));
     notifyListeners();
     return added;
@@ -249,6 +355,7 @@ class GraphViewModel extends ChangeNotifier {
   void rejectMatch(String sightingId, String caseId, {int seconds = 0}) {
     if (!isModerator) throw StateError('Only moderators can reject a match');
     sightings[sightingId]!.status = SightingStatus.rejected;
+    _event(caseId, 'Sighting rejected', 'A moderator found it was not this person.', at: clock());
     reviewLogs.add(ReviewLog(sightingId, caseId, 'rejected', moderator!, seconds));
     notifyListeners();
   }
